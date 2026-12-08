@@ -301,6 +301,22 @@ export function renderContentWithImageMarkers(content: unknown): string {
     .join("\n");
 }
 
+export interface BeforeAgentStartPrompt {
+  /** Missing for custom-message runs (pi.sendMessage with triggerTurn). */
+  prompt?: unknown;
+  message?: { content?: unknown };
+}
+
+/**
+ * Custom messages (pi.sendMessage with triggerTurn) start an agent run without
+ * a prompt, so `event.prompt` is absent there; their message content is the
+ * closest thing to a user prompt.
+ */
+export function resolvePromptText(event: BeforeAgentStartPrompt): string {
+  if (typeof event.prompt === "string") return event.prompt;
+  return renderContentWithImageMarkers(event.message?.content);
+}
+
 export type ContentPart =
   | { type: "text"; text: string }
   | { type: "image_url"; image_url: { url: string } };
@@ -841,9 +857,10 @@ export default function (pi: ExtensionAPI) {
     if (state) finalizeRoot({ cancelled: true });
 
     const sessionId = ctx.sessionManager.getSessionId();
-    const turnNumber = resolveTurnNumber(ctx, event.prompt);
+    const promptText = resolvePromptText(event);
+    const turnNumber = resolveTurnNumber(ctx, promptText);
     const promptImages = extractImages(event.images);
-    const userText = [event.prompt, ...promptImages.map(describeImage)].filter(Boolean).join("\n");
+    const userText = [promptText, ...promptImages.map(describeImage)].filter(Boolean).join("\n");
     lastPromptText = userText;
     lastContextHistory = undefined;
     const isSubagent = inheritedParent?.source === "subagent";

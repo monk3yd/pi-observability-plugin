@@ -9,6 +9,7 @@ import {
   extractImages,
   createSecretRedactor,
   renderContentWithImageMarkers,
+  resolvePromptText,
   extractToolCalls,
   toMultimodalContent,
   buildUsageDetails,
@@ -352,6 +353,41 @@ describe("describeImage / renderContentWithImageMarkers", () => {
 
   it("never emits base64", () => {
     assert.ok(!renderContentWithImageMarkers([png]).includes(png.data.slice(0, 32)));
+  });
+});
+
+describe("resolvePromptText (before_agent_start)", () => {
+  it("uses event.prompt when it is a string", () => {
+    assert.equal(resolvePromptText({ prompt: "explain this repo" }), "explain this repo");
+    assert.equal(resolvePromptText({ prompt: "" }), "");
+  });
+
+  it("falls back to the custom message content when prompt is absent", () => {
+    // sendMessage({ triggerTurn: true }) starts a run with messageType "custom".
+    assert.equal(
+      resolvePromptText({
+        message: { content: [{ type: "text", text: "custom instruction" }] },
+      }),
+      "custom instruction",
+    );
+  });
+
+  it("accepts a plain string custom message content", () => {
+    assert.equal(resolvePromptText({ prompt: undefined, message: { content: "custom" } }), "custom");
+  });
+
+  it("returns empty text instead of throwing when nothing is available", () => {
+    assert.equal(resolvePromptText({}), "");
+    assert.equal(resolvePromptText({ prompt: undefined }), "");
+    assert.equal(resolvePromptText({ prompt: null }), "");
+    assert.equal(resolvePromptText({ message: {} }), "");
+  });
+
+  it("marks images in a custom message instead of dropping them", () => {
+    assert.equal(
+      resolvePromptText({ message: { content: [{ type: "image", data: "a".repeat(4096), mimeType: "image/png" }] } }),
+      "[image image/png ~3KB]",
+    );
   });
 });
 
