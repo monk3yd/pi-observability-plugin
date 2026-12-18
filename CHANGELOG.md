@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **Handle `before_agent_start` without `event.prompt`**: custom-message runs (`pi.sendMessage` with `triggerTurn`) start an agent run without a string `event.prompt`. Resolve the traced prompt through a pure helper that uses `event.prompt` when it is a string and falls back to rendering the event's message content (including image markers), preventing `undefined` from reaching turn-number lookup or traced user text.
+- **Handle `before_agent_start` without `event.prompt` (fixes subagent / custom-message turns)**: when an extension wakes the agent with a custom message via `pi.sendMessage(..., { triggerTurn: true })` (such as async subagent completion delivering results back to the parent session), Pi fires `before_agent_start` with `messageType: "custom"` and `event.prompt === undefined`. In `v0.1.2` this threw a `TypeError` on `undefined.length`, and on upstream `main` (`237e61c3`, after `#32` removed `truncateText`) it still passed `undefined` into `resolveTurnNumber` and the traced `userText`. Prompt resolution now goes through a pure helper that uses `event.prompt` when it is a string, falls back to rendering `event.message?.content` (preserving image markers), and defaults safely to `""` when neither is present.
 
 ## [0.1.2]
 
